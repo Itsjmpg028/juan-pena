@@ -57,6 +57,12 @@
   .tj-kpi.alerta b { color: var(--color-bad); }
 
   .tj-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); align-items: end; }
+  .tj-mas { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); align-items: end; padding-top: var(--cds-gap-sm); border-top: 1px dashed var(--color-border-line); }
+  .tj-mas[hidden], .tj-field[hidden] { display: none; }
+  #f-estado { width: 15rem; } #f-buscar { width: 12rem; } #f-tipo { width: 11rem; } #f-depto, #f-ciudad { width: 11rem; } #f-periodo { width: 10rem; }
+  @media (max-width: 640px) { #f-estado, #f-buscar, #f-tipo, #f-depto, #f-ciudad, #f-periodo { width: 100%; } .tj-filters > .tj-field { flex: 1 1 100%; } }
+  .tj-mas-btn { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 12px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  .tj-mas-btn.activo { border-color: var(--tj-crimson); font-weight: 600; }
   .tj-field { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-width: 0; }
   .tj-field select, .tj-field input { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 6px 10px; max-width: 100%; }
   .tj-field input { width: min(100%, 15rem); }
@@ -184,64 +190,52 @@
     <label class="tj-field" for="f-tipo">Tipo
       <select id="f-tipo">
         <option value="Todos">Todos</option>
-        <option value="TallerTodos">Taller (todos)</option>
         <option value="Taller plataforma">Taller plataforma</option>
         <option value="Taller proveedor">Taller proveedor</option>
-        <option value="Taller">Taller sin determinación</option>
-        <option value="Importado">Producto importado</option>
         <option value="Venta">Recuperación / venta</option>
+        <option value="Importado">Producto importado</option>
       </select>
     </label>
     <label class="tj-field" for="f-estado">Estado
       <select id="f-estado">
         <option value="">Todos</option>
-        <option value="Listo">Listos (aprobados por calidad)</option>
-        <option value="__picklisto">Listos para picking (aprobados o empacados)</option>
-        <option value="__pend">No listos</option>
-        <option value="__sindet">Talleres sin determinación (sin intervenir)</option>
-        <option value="Por iniciar">Por iniciar</option>
-        <option value="Proveedor no ha venido por el servicio">Proveedor no ha venido por el servicio (sin 161)</option>
-        <option value="En proveedor">En proveedor</option>
-        <option value="En proceso">En proceso</option>
-        <option value="Por inspeccionar">Por inspeccionar</option>
-        <option value="Reproceso">Reproceso</option>
-        <option value="__salio">Salieron de la plataforma (601 o 939)</option>
-        <option value="Entregado">Entregados al cliente (601)</option>
-        <option value="Trasladado">Trasladados (939)</option>
-        <option value="Producto importado">Productos importados (sin reparación)</option>
+        <optgroup label="Picking">
+          <option value="pk:vencido">Picking vencido</option>
+          <option value="pk:hoy">Picking vence hoy</option>
+          <option value="pk:proximo">Picking próximo (1–2 días)</option>
+        </optgroup>
+        <optgroup label="Listos">
+          <option value="Listo">Listos (aprobados por calidad)</option>
+          <option value="__picklisto">Listos para picking (aprobados o empacados)</option>
+          <option value="__pend">No listos</option>
+        </optgroup>
+        <optgroup label="En proceso">
+          <option value="Por iniciar">Por iniciar</option>
+          <option value="__sindet">Talleres sin determinación (sin intervenir)</option>
+          <option value="Proveedor no ha venido por el servicio">Proveedor no ha venido por el servicio (sin 161)</option>
+          <option value="En proveedor">En proveedor</option>
+          <option value="En proceso">En proceso</option>
+          <option value="Por inspeccionar">Por inspeccionar</option>
+          <option value="Reproceso">Reproceso</option>
+        </optgroup>
+        <optgroup label="Salidas">
+          <option value="__salio">Salieron de la plataforma (601 o 939)</option>
+          <option value="Entregado">Entregados al cliente (601)</option>
+          <option value="Trasladado">Trasladados (939)</option>
+        </optgroup>
+        <optgroup label="Otros">
+          <option value="Producto importado">Productos importados (sin reparación)</option>
+        </optgroup>
       </select>
-    </label>
-    <label class="tj-field" for="f-proveedor">Proveedor
-      <select id="f-proveedor"><option value="">Todos</option></select>
     </label>
     <label class="tj-field" for="f-depto">Departamento
       <select id="f-depto"><option value="">Todos</option></select>
     </label>
-    <label class="tj-field" for="f-ciudad">Ciudad
+    <label class="tj-field" for="f-ciudad" id="f-ciudad-campo" hidden>Ciudad
       <select id="f-ciudad"><option value="">Todas</option></select>
     </label>
-    <label class="tj-field" for="f-picking">Fecha de picking
-      <select id="f-picking">
-        <option value="">Todos</option>
-        <option value="vencido">Vencidos</option>
-        <option value="hoy">Vencen hoy</option>
-        <option value="proximo">Próximos a vencer (1–2 días)</option>
-        <option value="con">Con fecha de picking</option>
-        <option value="sin">Sin fecha de picking</option>
-      </select>
-    </label>
-    <div class="tj-field">Fechas
+    <div class="tj-field">Periodo (último movimiento)
       <div class="tj-fechas">
-        <select id="f-campo" aria-label="Fecha a filtrar">
-          <option value="ultimo_mov">Último movimiento</option>
-          <option value="entrada">Fecha de ingreso</option>
-          <option value="picking">Fecha de picking</option>
-          <option value="asignacion">Fecha de asignación</option>
-          <option value="inspeccion">Fecha de inspección</option>
-          <option value="traslado">Fecha de salida (601/939)</option>
-          <option value="envio_prov">Envío a proveedor (161)</option>
-          <option value="regreso_prov">Regreso de proveedor (101)</option>
-        </select>
         <select id="f-periodo" aria-label="Periodo">
           <option value="7">Últimos 7 días</option>
           <option value="15">Últimos 15 días</option>
@@ -255,20 +249,26 @@
         <input type="date" id="f-hasta" aria-label="Hasta" hidden>
       </div>
     </div>
-    <div class="tj-field">Técnicos
-      <details class="tj-multi" id="f-tecnicos">
-        <summary id="f-tecnicos-sum"><span>Todos los técnicos</span></summary>
-        <div class="tj-panel">
-          <div class="tj-panel-actions">
-            <button type="button" id="f-tec-todos">Seleccionar todos</button>
-            <button type="button" id="f-tec-ninguno">Quitar todos</button>
-          </div>
-          <input type="search" id="f-tec-buscar" placeholder="Buscar técnico" autocomplete="off">
-          <div id="f-tec-lista"></div>
-        </div>
-      </details>
-    </div>
+    <button type="button" class="tj-mas-btn" id="f-mas-btn" aria-expanded="false" aria-controls="f-mas">Más filtros</button>
     <button type="button" class="tj-reset" id="f-reset">Restablecer</button>
+    <div class="tj-mas" id="f-mas" hidden>
+      <label class="tj-field" for="f-proveedor">Proveedor
+        <select id="f-proveedor"><option value="">Todos</option></select>
+      </label>
+      <div class="tj-field">Técnicos
+        <details class="tj-multi" id="f-tecnicos">
+          <summary id="f-tecnicos-sum"><span>Todos los técnicos</span></summary>
+          <div class="tj-panel">
+            <div class="tj-panel-actions">
+              <button type="button" id="f-tec-todos">Seleccionar todos</button>
+              <button type="button" id="f-tec-ninguno">Quitar todos</button>
+            </div>
+            <input type="search" id="f-tec-buscar" placeholder="Buscar técnico" autocomplete="off">
+            <div id="f-tec-lista"></div>
+          </div>
+        </details>
+      </div>
+    </div>
   </div>
 
   <section class="tj-card">
@@ -353,6 +353,9 @@
   let F = { ...DEF };
   try { const s = JSON.parse(localStorage.getItem('tj-seg-filtros2') || 'null'); if (s) F = { ...DEF, ...s, buscar: '', estado: '' }; } catch (e) { /* sin almacenamiento */ }
   if (!Array.isArray(F.tecnicos)) F.tecnicos = [];
+  F.campo = 'ultimo_mov'; // el periodo siempre se mide sobre el último movimiento (06/12)
+  if (!['', 'vencido', 'hoy', 'proximo'].includes(F.picking)) F.picking = '';
+  if (!['Todos', 'Taller plataforma', 'Taller proveedor', 'Venta', 'Importado'].includes(F.tipo)) F.tipo = 'Todos';
   const guardar = () => { try { const { tipo, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir } = F; localStorage.setItem('tj-seg-filtros2', JSON.stringify({ tipo, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir })); } catch (e) { /* sin almacenamiento */ } };
 
   const crudo = {};
@@ -489,8 +492,6 @@
       // Los contadores (sinEstado) no dependen de los filtros de estado ni de picking.
       if (!sinEstado) {
         if (['vencido', 'hoy', 'proximo'].includes(F.picking) && l.alerta !== F.picking) return false;
-        if (F.picking === 'con' && !l.picking) return false;
-        if (F.picking === 'sin' && l.picking) return false;
       }
       if (selTec.size && !l.tecnicos.some((t) => selTec.has(t))) return false;
       if (F.proveedor === '__con' ? !l.proveedor : F.proveedor === '__sin' ? !!l.proveedor : F.proveedor && l.proveedor !== F.proveedor) return false;
@@ -651,10 +652,13 @@
   function pintar() {
     // Controles
     $('f-tipo').value = F.tipo; if ($('f-tipo').value !== F.tipo) { F.tipo = 'Todos'; $('f-tipo').value = 'Todos'; }
-    $('f-picking').value = F.picking;
     $('f-proveedor').value = F.proveedor;
-    $('f-estado').value = F.estado;
-    $('f-periodo').value = F.periodo; $('f-campo').value = F.campo;
+    $('f-estado').value = F.picking ? 'pk:' + F.picking : F.estado;
+    $('f-ciudad-campo').hidden = !F.depto || F.depto === '__sin';
+    const nMas = (F.proveedor ? 1 : 0) + (F.tecnicos.length ? 1 : 0);
+    $('f-mas-btn').textContent = nMas ? `Más filtros (${nMas})` : 'Más filtros';
+    $('f-mas-btn').classList.toggle('activo', nMas > 0);
+    $('f-periodo').value = F.periodo;
     $('f-desde').hidden = $('f-hasta').hidden = F.periodo !== 'rango';
     $('f-desde').value = F.desde; $('f-hasta').value = F.hasta;
     resumenTecnicos();
@@ -781,10 +785,11 @@
       ['Búsqueda', F.buscar || '(ninguna)'],
       ['Tipo', sel('f-tipo')],
       ['Estado', F.estado && !$('f-estado').querySelector(`option[value="${CSS.escape(F.estado)}"]`) ? F.estado : sel('f-estado')],
-      ['Fecha de picking', sel('f-picking')],
-      ['Fecha filtrada', sel('f-campo')],
+      ['Fecha filtrada', 'Último movimiento'],
       ['Periodo', F.periodo === 'rango' ? `Del ${F.desde ? dmy(F.desde) : '(inicio)'} al ${F.hasta ? dmy(F.hasta) : '(hoy)'}` : sel('f-periodo')],
       ['Proveedor', sel('f-proveedor')],
+      ['Departamento', sel('f-depto')],
+      ['Ciudad', sel('f-ciudad')],
       ['Técnicos', F.tecnicos.includes('__ninguno__') ? 'Ninguno' : F.tecnicos.length ? F.tecnicos.map(corto).join(', ') : 'Todos'],
       [],
       ['Notas'],
@@ -833,14 +838,13 @@
   // Eventos
   const cambiar = (p) => { F = { ...F, ...p }; visibles = PAGINA; guardar(); pintar(); };
   $('f-tipo').addEventListener('change', (e) => cambiar({ tipo: e.target.value }));
-  $('f-picking').addEventListener('change', (e) => cambiar({ picking: e.target.value }));
-  $('f-estado').addEventListener('change', (e) => cambiar({ estado: e.target.value }));
+  $('f-estado').addEventListener('change', (e) => { const v = e.target.value; cambiar(v.startsWith('pk:') ? { picking: v.slice(3), estado: '' } : { estado: v, picking: '' }); });
+  $('f-mas-btn').addEventListener('click', () => { const m = $('f-mas'); m.hidden = !m.hidden; $('f-mas-btn').setAttribute('aria-expanded', String(!m.hidden)); });
   $('f-periodo').addEventListener('change', (e) => {
     const v = e.target.value;
     if (v === 'rango' && !F.desde && !F.hasta) { cambiar({ periodo: v, desde: restar(hoyISO(), 30), hasta: hoyISO() }); return; }
     cambiar({ periodo: v });
   });
-  $('f-campo').addEventListener('change', (e) => cambiar({ campo: e.target.value }));
   $('f-proveedor').addEventListener('change', (e) => cambiar({ proveedor: e.target.value }));
   $('f-depto').addEventListener('change', (e) => { F.depto = e.target.value; F.ciudad = ''; opcionesDestino(); cambiar({}); });
   $('f-ciudad').addEventListener('change', (e) => cambiar({ ciudad: e.target.value }));
@@ -863,8 +867,8 @@
   $('f-reset').addEventListener('click', () => { $('f-buscar').value = ''; cambiar({ ...DEF }); });
   $('kpis').addEventListener('click', (e) => {
     if (e.target.closest('[data-limpiar]')) { cambiar({ estado: '', picking: '' }); return; }
-    const p = e.target.closest('[data-picking]'); if (p) { cambiar({ picking: F.picking === p.dataset.picking ? '' : p.dataset.picking }); return; }
-    const b = e.target.closest('[data-estado]'); if (b) cambiar({ estado: F.estado === b.dataset.estado ? '' : b.dataset.estado });
+    const p = e.target.closest('[data-picking]'); if (p) { cambiar({ picking: F.picking === p.dataset.picking ? '' : p.dataset.picking, estado: '' }); return; }
+    const b = e.target.closest('[data-estado]'); if (b) cambiar({ estado: F.estado === b.dataset.estado ? '' : b.dataset.estado, picking: '' });
   });
   document.querySelector('#tabla thead').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-sort]'); if (!b) return;
