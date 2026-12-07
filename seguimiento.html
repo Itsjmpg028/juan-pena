@@ -230,11 +230,6 @@
         <option value="sin">Sin fecha de picking</option>
       </select>
     </label>
-    <div class="tj-field">Asignación
-      <div class="tj-seg" id="f-asig" role="group" aria-label="Asignación">
-        <button type="button" data-v="Todos">Todos</button><button type="button" data-v="Con">Con asignación</button><button type="button" data-v="Sin">Sin asignación</button>
-      </div>
-    </div>
     <div class="tj-field">Fechas
       <div class="tj-fechas">
         <select id="f-campo" aria-label="Fecha a filtrar">
@@ -354,11 +349,11 @@
 
   // Filtros (se recuerdan en este navegador)
   // tecnicos: [] = todos; campo: fecha a la que se aplica el periodo o el rango (desde/hasta, AAAA-MM-DD).
-  const DEF = { buscar: '', tipo: 'Todos', asig: 'Todos', periodo: '30', campo: 'ultimo_mov', desde: '', hasta: '', tecnicos: [], proveedor: '', depto: '', ciudad: '', estado: '', picking: '', sort: 'ultimo_mov', dir: -1 };
+  const DEF = { buscar: '', tipo: 'Todos', periodo: '30', campo: 'ultimo_mov', desde: '', hasta: '', tecnicos: [], proveedor: '', depto: '', ciudad: '', estado: '', picking: '', sort: 'ultimo_mov', dir: -1 };
   let F = { ...DEF };
   try { const s = JSON.parse(localStorage.getItem('tj-seg-filtros2') || 'null'); if (s) F = { ...DEF, ...s, buscar: '', estado: '' }; } catch (e) { /* sin almacenamiento */ }
   if (!Array.isArray(F.tecnicos)) F.tecnicos = [];
-  const guardar = () => { try { const { tipo, asig, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir } = F; localStorage.setItem('tj-seg-filtros2', JSON.stringify({ tipo, asig, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir })); } catch (e) { /* sin almacenamiento */ } };
+  const guardar = () => { try { const { tipo, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir } = F; localStorage.setItem('tj-seg-filtros2', JSON.stringify({ tipo, periodo, campo, desde, hasta, tecnicos, proveedor, depto, ciudad, picking, sort, dir })); } catch (e) { /* sin almacenamiento */ } };
 
   const crudo = {};
   let datos = { lotes: [], avisos: [] };
@@ -497,8 +492,6 @@
         if (F.picking === 'con' && !l.picking) return false;
         if (F.picking === 'sin' && l.picking) return false;
       }
-      if (F.asig === 'Con' && !l.asignacion) return false;
-      if (F.asig === 'Sin' && l.asignacion) return false;
       if (selTec.size && !l.tecnicos.some((t) => selTec.has(t))) return false;
       if (F.proveedor === '__con' ? !l.proveedor : F.proveedor === '__sin' ? !!l.proveedor : F.proveedor && l.proveedor !== F.proveedor) return false;
       if (F.depto === '__sin' ? !!l.departamento : F.depto && l.departamento !== F.depto) return false;
@@ -657,7 +650,6 @@
 
   function pintar() {
     // Controles
-    $('f-asig').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === F.asig)));
     $('f-tipo').value = F.tipo; if ($('f-tipo').value !== F.tipo) { F.tipo = 'Todos'; $('f-tipo').value = 'Todos'; }
     $('f-picking').value = F.picking;
     $('f-proveedor').value = F.proveedor;
@@ -779,7 +771,6 @@
 
   function hojaFiltros(n) {
     const sel = (id) => { const e = $(id); return e.options ? e.options[e.selectedIndex].text : ''; };
-    const asig = { Todos: 'Todos', Con: 'Con asignación', Sin: 'Sin asignación' }[F.asig];
     const d = new Date();
     return [
       ['Seguimiento de lotes · Jamar, Plataforma Galapa'],
@@ -791,7 +782,6 @@
       ['Tipo', sel('f-tipo')],
       ['Estado', F.estado && !$('f-estado').querySelector(`option[value="${CSS.escape(F.estado)}"]`) ? F.estado : sel('f-estado')],
       ['Fecha de picking', sel('f-picking')],
-      ['Asignación', asig],
       ['Fecha filtrada', sel('f-campo')],
       ['Periodo', F.periodo === 'rango' ? `Del ${F.desde ? dmy(F.desde) : '(inicio)'} al ${F.hasta ? dmy(F.hasta) : '(hoy)'}` : sel('f-periodo')],
       ['Proveedor', sel('f-proveedor')],
@@ -845,7 +835,6 @@
   $('f-tipo').addEventListener('change', (e) => cambiar({ tipo: e.target.value }));
   $('f-picking').addEventListener('change', (e) => cambiar({ picking: e.target.value }));
   $('f-estado').addEventListener('change', (e) => cambiar({ estado: e.target.value }));
-  $('f-asig').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) cambiar({ asig: b.dataset.v }); });
   $('f-periodo').addEventListener('change', (e) => {
     const v = e.target.value;
     if (v === 'rango' && !F.desde && !F.hasta) { cambiar({ periodo: v, desde: restar(hoyISO(), 30), hasta: hoyISO() }); return; }
