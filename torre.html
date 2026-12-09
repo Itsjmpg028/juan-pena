@@ -75,6 +75,8 @@
   .tc-filtros label { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
   .tc-filtros input, .tc-filtros select { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 10px; border: 1px solid var(--color-border-line); border-radius: 8px; background: var(--color-panel); color: var(--color-fg); }
   .tc-filtros button { font: inherit; padding: 6px 12px; border: 1px solid var(--color-border-line); border-radius: 8px; background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  .tc-filtros .tc-excel { background: #15803D; border-color: #15803D; color: #fff; font-weight: 600; }
+  .tc-filtros .tc-excel:disabled { opacity: .6; cursor: progress; }
   .tc-activos { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
   .tc-tabla-wrap { overflow-x: auto; }
   table.tc-tabla { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); }
@@ -138,6 +140,7 @@
       <label>Buscar<input type="search" id="f-buscar" placeholder="Lote, producto o ciudad" autocomplete="off"></label>
       <label>Departamento<select id="f-depto"><option value="">Todos</option></select></label>
       <button type="button" id="f-limpiar">Quitar filtros</button>
+      <button type="button" id="f-excel" class="tc-excel">Descargar Excel</button>
       <span class="tc-activos" id="activos"></span>
     </div>
     <div class="tc-tabla-wrap">
@@ -173,13 +176,13 @@
 (function () {
   // ===== Supuestos de la proyección (días calendario). Salen de las medianas de oct–dic 2026 y se pueden ajustar. =====
   const SUP = {
-    trabajo: 3,          // inicio → fin del trabajo en el taller (mediana 3 d)
-    inspeccion: 1,       // fin del trabajo → aprobación de calidad (mediana 0–1 d)
+    trabajo: 6,          // inicio → fin del trabajo en el taller (definido por Juan, 09/12)
+    inspeccion: 1,       // fin del trabajo → aprobación de calidad
     esperaAsignado: 1,   // lote asignado que todavía no arranca
     esperaSinAsignar: 2, // lote sin asignar: alguien tiene que asignarlo primero
     reproceso: 2,        // rehacer el área + reinspección
     recogida: 2,         // proveedor que no ha venido: días hasta que recoja (161)
-    proveedor: 6,        // días que el producto pasa en el proveedor (mediana 6 d)
+    proveedor: 6,        // días que el producto pasa en el proveedor
     vigilar: 2,          // a cuántos días del picking un lote "a tiempo" pasa a vigilarse
     diasCalendario: 10,  // días que muestra el calendario
   };
@@ -194,7 +197,7 @@
     { id: 'Supervisor', d: 'asignar técnicos' },
     { id: 'Taller', d: 'iniciar, terminar o reprocesar' },
     { id: 'Calidad', d: 'inspeccionar' },
-    { id: 'Proveedor', d: 'recoger o devolver productos' },
+    { id: 'Proveedor', nombre: 'Proveedores (Juan)', d: 'que recojan o devuelvan productos' },
     { id: 'Logística', d: 'despachar lo que ya está listo' },
     { id: 'Servicio al cliente', d: 'definir OTS o nueva fecha' },
   ];
@@ -212,6 +215,7 @@
     ots: { gid: 1730200711, hoja: 'OTS' },
   };
   const S = window.Seguimiento;
+  const nomResp = (id) => (RESP.find((r) => r.id === id) || {}).nombre || id;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tc = (s) => String(s || '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
@@ -372,7 +376,7 @@
     $('resp').innerHTML = RESP.map((r) => {
       const g = porResp.filter((f) => f.resp === r.id || (r.id === 'Servicio al cliente' && f.clienteUrg));
       const urg = g.filter((f) => f.riesgo === 'incumplido' || f.riesgo === 'riesgo').length;
-      return `<button type="button" data-resp="${r.id}" aria-pressed="${F.resp === r.id}"><span>${r.id}</span><b>${g.length}</b>
+      return `<button type="button" data-resp="${r.id}" aria-pressed="${F.resp === r.id}"><span>${esc(nomResp(r.id))}</span><b>${g.length}</b>
         <small>${esc(r.d)}${urg ? ` · <span class="urg">${urg} urgentes</span>` : ''}</small></button>`;
     }).join('');
 
@@ -390,7 +394,7 @@
         <td>${esc(l.estado)}<small>${esc(l.tipo)}</small></td>
         ${eta}
         <td><span class="tc-accion">${esc(f.accion)}</span><small>${esc(f.detalle)}</small></td>
-        <td>${esc(f.resp)}${f.clienteUrg && f.resp !== 'Servicio al cliente' ? '<small>+ servicio al cliente</small>' : ''}</td>
+        <td>${esc(nomResp(f.resp))}${f.clienteUrg && f.resp !== 'Servicio al cliente' ? '<small>+ servicio al cliente</small>' : ''}</td>
         <td>${esc(tc(l.ciudad)) || '—'}<small>${esc(tc(l.departamento))}</small></td></tr>`;
     }).join('') : '<tr><td colspan="8" class="tc-msg">No hay lotes con estos filtros.</td></tr>';
     $('mas').hidden = cola.length <= visibles;
@@ -423,7 +427,7 @@
     $('como').innerHTML = [
       'Solo entran lotes con fecha de picking (hoja Determinación) desde el 01/10 que no están listos, más los listos sin salida cuyo picking está vencido o cae en los próximos 7 días. Importados y lotes con OTS quedan fuera.',
       `"Listo estimado" = hoy + los días que normalmente le faltan según dónde está: por iniciar ${SUP.esperaAsignado}–${SUP.esperaSinAsignar} d de espera + ${SUP.trabajo} d de trabajo + ${SUP.inspeccion} d de inspección; en proceso ${SUP.trabajo} d menos lo que lleva + inspección; por inspeccionar ${SUP.inspeccion} d; reproceso ${SUP.reproceso} d; proveedor sin recoger ${SUP.recogida} + ${SUP.proveedor} d; en proveedor ${SUP.proveedor} d menos lo que lleva allá.`,
-      'Esos días son las medianas de los lotes cerrados entre octubre y diciembre de 2026 y se pueden ajustar.',
+      'Los días de taller, inspección y proveedor los definió Juan (09/12); los demás salen de las medianas de octubre a diciembre de 2026. Se pueden ajustar.',
       `Incumplido: pasó el picking. En riesgo: el listo estimado cae después del picking. Vigilar: va a tiempo pero el picking es en ${SUP.vigilar} días o menos. En plazo: va a tiempo con holgura.`,
       'Días calendario, sin descontar domingos ni festivos.',
     ].map((t) => `<li>${esc(t)}</li>`).join('');
@@ -454,6 +458,64 @@
   let t; $('f-buscar').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { F.buscar = e.target.value; pintar(); }, 150); });
   $('f-limpiar').addEventListener('click', () => { Object.assign(F, { riesgo: '', dia: '', resp: '', depto: '', buscar: '' }); $('f-buscar').value = ''; $('f-depto').value = ''; pintar(); });
   $('mas').addEventListener('click', () => { visibles += 40; pintar(); });
+  // ---- Descarga a Excel: la cola de acción con los filtros actuales + un resumen ----
+  let xlsxListo = null;
+  const cargarXLSX = () => xlsxListo || (xlsxListo = new Promise((ok, mal) => {
+    if (window.XLSX) return ok();
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = () => ok(); sc.onerror = () => { xlsxListo = null; mal(new Error('No se pudo cargar el generador de Excel')); };
+    document.head.appendChild(sc);
+  }));
+  // Fecha ISO -> número de serie de Excel (fecha real que se puede filtrar y ordenar).
+  const serie = (s) => (s ? (Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000 : null);
+  async function excel() {
+    const b = $('f-excel');
+    const cola = filtrar();
+    if (!cola.length) { alert('No hay lotes con los filtros actuales.'); return; }
+    b.disabled = true; b.textContent = 'Generando…';
+    try {
+      await cargarXLSX();
+      const cols = ['Riesgo', 'Nuevo hoy', 'Lote', 'Producto', 'Tipo', 'Dónde está', 'Fecha picking', 'Días al picking', 'Listo estimado', 'Días tarde (+) / holgura (−)', 'Siguiente acción', 'Detalle', 'Responsable', 'También servicio al cliente', 'Proveedor', 'Técnicos', 'Fecha ingreso', 'Departamento', 'Ciudad'];
+      const fechas = ['Fecha picking', 'Listo estimado', 'Fecha ingreso'];
+      const filas = cola.map((f) => { const l = f.l; return [
+        RIESGOS.find((r) => r.id === f.riesgo).nombre, f.nuevo && f.riesgo === 'incumplido' ? 'Sí' : '', l.lote, tc(l.producto || l.pieza || ''), l.tipo, l.estado,
+        serie(l.picking), l.d_picking, f.riesgo === 'despacho' ? null : serie(f.eta), f.riesgo === 'despacho' ? null : f.brecha,
+        f.accion, f.detalle, nomResp(f.resp), f.clienteUrg ? 'Sí' : '', tc(l.proveedor), l.tecnicos.map(S.nombreCorto).join(', '), serie(l.entrada), tc(l.departamento), tc(l.ciudad)]; });
+      const ws = XLSX.utils.aoa_to_sheet([cols, ...filas]);
+      fechas.forEach((c) => { const j = cols.indexOf(c); for (let i = 0; i < filas.length; i++) { const cell = ws[XLSX.utils.encode_cell({ r: i + 1, c: j })]; if (cell && cell.t === 'n') cell.z = 'dd/mm/yyyy'; } });
+      ws['!cols'] = cols.map((c) => ({ wch: Math.min(Math.max(c.length, ...filas.slice(0, 300).map((r) => String(r[cols.indexOf(c)] ?? '').length)) + 2, 45) }));
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length, c: cols.length - 1 } }) };
+      ws['!freeze'] = { xSplit: 3, ySplit: 1 };
+      const ahora = new Date();
+      const act = [F.riesgo && RIESGOS.find((r) => r.id === F.riesgo).nombre, F.dia && (F.dia === 'atras' ? 'Picking atrasado' : 'Picking ' + dm(F.dia)), F.resp && 'Responsable: ' + nomResp(F.resp), F.depto && 'Departamento: ' + (F.depto === '__sin' ? 'Sin destino' : tc(F.depto)), F.buscar && 'Búsqueda: ' + F.buscar].filter(Boolean);
+      const resumen = [
+        ['Torre de control · compromisos de picking (PROPUESTA)'],
+        ['Generado', ahora.toLocaleString('es-CO')],
+        ['Datos del libro APP JAMAR leídos', ultima ? ultima.toLocaleString('es-CO') : ''],
+        ['Filtros aplicados', act.join(' · ') || 'Ninguno'],
+        ['Lotes en la hoja Cola de acción', filas.length],
+        [],
+        ['Riesgo', 'Lotes'],
+        ...RIESGOS.map((r) => [r.nombre, cola.filter((f) => f.riesgo === r.id).length]),
+        [],
+        ['Responsable', 'Lotes', 'Urgentes (incumplidos o en riesgo)'],
+        ...RESP.map((r) => { const g = cola.filter((f) => f.resp === r.id || (r.id === 'Servicio al cliente' && f.clienteUrg)); return [nomResp(r.id), g.length, g.filter((f) => f.riesgo === 'incumplido' || f.riesgo === 'riesgo').length]; }),
+        [],
+        ['Cómo se calcula'],
+        ...[...$('como').querySelectorAll('li')].map((li) => [li.textContent]),
+      ];
+      const wr = XLSX.utils.aoa_to_sheet(resumen);
+      wr['!cols'] = [{ wch: 34 }, { wch: 22 }, { wch: 34 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Cola de acción');
+      XLSX.utils.book_append_sheet(wb, wr, 'Resumen');
+      const p2 = (n) => String(n).padStart(2, '0');
+      XLSX.writeFile(wb, `Torre_control_${ahora.getFullYear()}-${p2(ahora.getMonth() + 1)}-${p2(ahora.getDate())}_${p2(ahora.getHours())}${p2(ahora.getMinutes())}.xlsx`, { compression: true });
+    } catch (e) { alert(e.message); }
+    finally { b.disabled = false; b.textContent = 'Descargar Excel'; }
+  }
+  $('f-excel').addEventListener('click', excel);
   $('refrescar').addEventListener('click', cargar);
   como();
   cargar();
