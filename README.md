@@ -94,3 +94,6 @@ Lo que necesita atención hoy. Usa las mismas hojas y la misma lógica de estado
 3. **Trabajados sin inspección:** lotes abiertos (no listos, ni en reproceso, ni en el proveedor) con último registro de recuperación desde el 26/10/2026 y sin inspección ese día o después, con N días o más (3 por defecto). Pestañas Taller / Venta.
 
 Colores por días: rojo 10+, ámbar 5–9, gris menos de 5. Los plazos se eligen arriba y se recuerdan en el navegador.
+
+## Torre de control (PROPUESTA, 09/12)
+`torre.html` — página aparte, no enlazada en el panel de administrador. Usa los mismos datos y `seguimiento-calcs.js`. Clasifica cada compromiso de picking en Incumplido / En riesgo / Vigilar / En plazo con un "listo estimado" (hoy + días típicos según el estado; supuestos en el objeto `SUP` al inicio del script), más "Por despachar" (listos sin salida con picking vencido o en 7 días). Muestra calendario de compromisos, acciones por responsable, cola de acción ordenada por urgencia, despachos por ciudad y puntos ciegos.

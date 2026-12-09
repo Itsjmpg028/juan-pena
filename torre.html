@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torre de control</title>
+<meta name="description" content="Propuesta: torre de control de compromisos de picking del taller de Plataforma Galapa.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F2937">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="tokens.css?v=7">
+<style>
+  /* Semáforo de riesgo: ordinal de grave a tranquilo. Siempre va con texto, nunca solo color. */
+  .tc {
+    --tj-crimson: #D2132C; --tj-ink: #1F2937;
+    --r-incumplido: #B91C1C; --r-riesgo: #EA580C; --r-vigilar: #CA8A04; --r-plazo: #15803D; --r-listo: #2563EB;
+    display: grid; gap: var(--cds-gap-lg);
+  }
+  @media (prefers-color-scheme: dark) {
+    .tc { --r-incumplido: #F87171; --r-riesgo: #FB923C; --r-vigilar: #FACC15; --r-plazo: #4ADE80; --r-listo: #60A5FA; }
+  }
+  .tc-hero { background: var(--tj-ink); color: #fff; border-radius: var(--cds-radius); padding: var(--cds-pad-lg) var(--cds-pad-xl); display: grid; gap: 6px; position: relative; overflow: hidden; }
+  .tc-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--tj-crimson); }
+  .tc-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: var(--cds-font-size-caption); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.72); }
+  .tc-eyebrow b { color: #fff; letter-spacing: .14em; }
+  .tc-eyebrow i { width: 8px; height: 8px; background: var(--tj-crimson); border-radius: 2px; display: inline-block; }
+  .tc-badge { background: #FBBF24; color: #1F2937; border-radius: 999px; padding: 1px 10px; font-weight: 700; letter-spacing: .04em; }
+  .tc-hero h1 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; }
+  .tc-lead { margin: 0; color: rgba(255,255,255,.82); max-width: 90ch; }
+  .tc-lead b { color: #fff; }
+  .tc-err { border: 1px solid var(--color-bad); color: var(--color-bad); border-radius: var(--cds-radius); padding: 10px 14px; font-size: var(--cds-font-size-caption); }
+  .tc-err:empty { display: none; }
+
+  /* Semáforo */
+  .tc-semaforo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--cds-gap-md); }
+  @media (max-width: 900px) { .tc-semaforo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tc-tile { font: inherit; text-align: left; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-left: 6px solid var(--c); border-radius: var(--cds-radius); padding: 12px 14px; display: grid; gap: 2px; cursor: pointer; }
+  .tc-tile:hover { border-color: var(--c); }
+  .tc-tile[aria-pressed="true"] { outline: 2px solid var(--c); outline-offset: 1px; }
+  .tc-tile .k { font-size: var(--cds-font-size-caption); text-transform: uppercase; letter-spacing: .06em; color: var(--color-fg-muted); font-weight: 600; }
+  .tc-tile .v { font-size: 2.1rem; font-weight: 700; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+  .tc-tile .d { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+  .tc-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); min-width: 0; }
+  .tc-panel h2 { margin: 0; font-size: var(--cds-font-size-heading); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .tc-panel h2 small { font-size: var(--cds-font-size-caption); font-weight: 400; color: var(--color-fg-muted); }
+  .tc-dos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--cds-gap-lg); }
+  @media (max-width: 1000px) { .tc-dos { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Calendario de compromisos */
+  .tc-cal { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; align-items: end; }
+  .tc-dia { font: inherit; background: none; border: 1px solid transparent; border-radius: 8px; padding: 4px 2px; cursor: pointer; display: grid; gap: 4px; color: var(--color-fg); min-width: 0; }
+  .tc-dia:hover { border-color: var(--color-border-line); }
+  .tc-dia[aria-pressed="true"] { border-color: var(--color-fg); }
+  .tc-col { height: 120px; display: flex; flex-direction: column-reverse; gap: 2px; }
+  .tc-col span { display: block; border-radius: 3px; background: var(--c); min-height: 3px; }
+  .tc-dia .n { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tc-dia .f { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; }
+  .tc-dia.hoy .f { color: var(--color-fg); font-weight: 700; }
+  .tc-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .tc-ley i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+
+  /* Responsables */
+  .tc-resp { display: grid; gap: 8px; }
+  .tc-resp button { font: inherit; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; background: var(--color-bg); color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .tc-resp button[aria-pressed="true"] { border-color: var(--color-fg); background: var(--color-panel); }
+  .tc-resp b { font-variant-numeric: tabular-nums; font-size: 1.15rem; }
+  .tc-resp small { grid-column: 1 / -1; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .tc-resp .urg { color: var(--r-incumplido); font-weight: 600; }
+
+  /* Cola de acción */
+  .tc-filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+  .tc-filtros label { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .tc-filtros input, .tc-filtros select { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 10px; border: 1px solid var(--color-border-line); border-radius: 8px; background: var(--color-panel); color: var(--color-fg); }
+  .tc-filtros button { font: inherit; padding: 6px 12px; border: 1px solid var(--color-border-line); border-radius: 8px; background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  .tc-activos { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .tc-tabla-wrap { overflow-x: auto; }
+  table.tc-tabla { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); }
+  .tc-tabla th { text-align: left; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--color-fg); white-space: nowrap; }
+  .tc-tabla td { padding: 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .tc-tabla td small { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .tc-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tc-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+  .tc-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
+  .tc-accion { font-weight: 600; }
+  .tc-nuevo { display: inline-block; margin-left: 6px; font-size: .7rem; font-weight: 700; color: #fff; background: var(--r-incumplido); border-radius: 999px; padding: 0 6px; vertical-align: 1px; }
+  .tc-msg { color: var(--color-fg-muted); text-align: center; padding: 18px; }
+  .tc-more { font: inherit; margin: 4px auto 0; display: block; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+
+  /* Despachos por ciudad */
+  .tc-bar { display: grid; grid-template-columns: minmax(0, 9rem) 1fr auto; align-items: center; gap: 8px; font-size: var(--cds-font-size-caption); }
+  .tc-bar .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tc-bar .b { height: 12px; background: var(--cds-chart-grid); border-radius: 3px; overflow: hidden; display: flex; }
+  .tc-bar .b span { background: var(--c); display: block; }
+  .tc-bar b { font-variant-numeric: tabular-nums; }
+
+  /* Puntos ciegos */
+  .tc-ciegos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cds-gap-md); }
+  .tc-ciego { border: 1px dashed var(--color-border-line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+  .tc-ciego b { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .tc-ciego span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  details.tc-como summary { cursor: pointer; font-weight: 600; }
+  details.tc-como { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  details.tc-como li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main id="dash-root">
+<div class="tc">
+  <header class="tc-hero">
+    <div class="tc-eyebrow"><i></i><b>Jamar</b><span>Plataforma Galapa · torre de control</span><span class="tc-badge">PROPUESTA</span></div>
+    <h1>Compromisos de picking</h1>
+    <p class="tc-lead" id="lead">Cargando datos del libro APP JAMAR…</p>
+    <div class="tj-updated"><span id="actualizado"></span><button type="button" id="refrescar">Actualizar ahora</button></div>
+  </header>
+
+  <div class="tc-err" id="errores" role="alert"></div>
+
+  <section class="tc-semaforo" id="semaforo" aria-label="Semáforo de compromisos"></section>
+
+  <div class="tc-dos">
+    <section class="tc-panel" aria-labelledby="h-cal">
+      <h2 id="h-cal">Calendario de compromisos <small>lotes por fecha de picking que todavía no están listos · clic en un día para ver sus lotes</small></h2>
+      <div class="tc-cal" id="cal"></div>
+      <div class="tc-ley" id="cal-ley"></div>
+    </section>
+    <section class="tc-panel" aria-labelledby="h-resp">
+      <h2 id="h-resp">¿Quién tiene que actuar? <small>acciones pendientes por responsable</small></h2>
+      <div class="tc-resp" id="resp"></div>
+    </section>
+  </div>
+
+  <section class="tc-panel" aria-labelledby="h-cola">
+    <h2 id="h-cola">Cola de acción <small>ordenada por urgencia: lo que más pone en riesgo la entrega va primero</small></h2>
+    <div class="tc-filtros">
+      <label>Buscar<input type="search" id="f-buscar" placeholder="Lote, producto o ciudad" autocomplete="off"></label>
+      <label>Departamento<select id="f-depto"><option value="">Todos</option></select></label>
+      <button type="button" id="f-limpiar">Quitar filtros</button>
+      <span class="tc-activos" id="activos"></span>
+    </div>
+    <div class="tc-tabla-wrap">
+      <table class="tc-tabla">
+        <thead><tr><th>Riesgo</th><th>Lote</th><th>Picking</th><th>Dónde está</th><th>Listo estimado</th><th>Siguiente acción</th><th>Responsable</th><th>Destino</th></tr></thead>
+        <tbody id="cola"></tbody>
+      </table>
+    </div>
+    <button type="button" class="tc-more" id="mas" hidden>Ver más</button>
+  </section>
+
+  <div class="tc-dos">
+    <section class="tc-panel" aria-labelledby="h-desp">
+      <h2 id="h-desp">Listos para despachar <small>listos sin salida (601/939) con picking vencido o en los próximos 7 días, por ciudad</small></h2>
+      <div id="desp" class="tc-resp"></div>
+    </section>
+    <section class="tc-panel" aria-labelledby="h-ciegos">
+      <h2 id="h-ciegos">Puntos ciegos <small>lo que la torre no puede vigilar por falta de datos</small></h2>
+      <div class="tc-ciegos" id="ciegos"></div>
+    </section>
+  </div>
+
+  <details class="tc-como">
+    <summary>¿Cómo se calcula el riesgo?</summary>
+    <ul id="como"></ul>
+  </details>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>document.write('<script src="seguimiento-calcs.js?t=' + Date.now() + '"><\/script>');</script>
+<script>
+(function () {
+  // ===== Supuestos de la proyección (días calendario). Salen de las medianas de oct–dic 2026 y se pueden ajustar. =====
+  const SUP = {
+    trabajo: 3,          // inicio → fin del trabajo en el taller (mediana 3 d)
+    inspeccion: 1,       // fin del trabajo → aprobación de calidad (mediana 0–1 d)
+    esperaAsignado: 1,   // lote asignado que todavía no arranca
+    esperaSinAsignar: 2, // lote sin asignar: alguien tiene que asignarlo primero
+    reproceso: 2,        // rehacer el área + reinspección
+    recogida: 2,         // proveedor que no ha venido: días hasta que recoja (161)
+    proveedor: 6,        // días que el producto pasa en el proveedor (mediana 6 d)
+    vigilar: 2,          // a cuántos días del picking un lote "a tiempo" pasa a vigilarse
+    diasCalendario: 10,  // días que muestra el calendario
+  };
+  const RIESGOS = [
+    { id: 'incumplido', nombre: 'Incumplidos', c: 'var(--r-incumplido)', d: 'Pasó la fecha de picking y no está listo' },
+    { id: 'riesgo', nombre: 'En riesgo', c: 'var(--r-riesgo)', d: 'Con el ritmo normal no llega a su picking' },
+    { id: 'vigilar', nombre: 'Vigilar', c: 'var(--r-vigilar)', d: `Llega justo: picking en ${SUP.vigilar} días o menos` },
+    { id: 'plazo', nombre: 'En plazo', c: 'var(--r-plazo)', d: 'Va a tiempo con holgura' },
+    { id: 'despacho', nombre: 'Por despachar', c: 'var(--r-listo)', d: 'Listo, picking vencido o en 7 días, sin salida' },
+  ];
+  const RESP = [
+    { id: 'Supervisor', d: 'asignar técnicos' },
+    { id: 'Taller', d: 'iniciar, terminar o reprocesar' },
+    { id: 'Calidad', d: 'inspeccionar' },
+    { id: 'Proveedor', d: 'recoger o devolver productos' },
+    { id: 'Logística', d: 'despachar lo que ya está listo' },
+    { id: 'Servicio al cliente', d: 'definir OTS o nueva fecha' },
+  ];
+
+  const BASE = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRlQhy6LzGfbp4m05VwMLxzbL-0696oM7sXXApF_HbIlK6ZiHY8D1tb5LjWjBaoeg26kzYJUw6AQGPw/pub?single=true&output=csv&gid=';
+  const FUENTES = {
+    registros: { gid: 227315461, hoja: 'Registro de PrOD', requerida: true },
+    asignacion: { gid: 500072892, hoja: 'Asignación', requerida: true },
+    inspeccion: { gid: 1089294021, hoja: 'Inspección Calidad', requerida: true },
+    inventario: { gid: 636168285, hoja: 'Ingresos' },
+    traslados: { gid: 1586789490, hoja: 'Traslados' },
+    manuales: { gid: 2022561668, hoja: 'Cierres manuales' },
+    determinacion: { gid: 509668073, hoja: 'Determinación' },
+    servicios: { gid: 1815200341, hoja: 'Servicios' },
+    ots: { gid: 1730200711, hoja: 'OTS' },
+  };
+  const S = window.Seguimiento;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tc = (s) => String(s || '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoyISO = () => iso(new Date());
+  const sumar = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+  const dm = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—');
+  const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const diaSem = (s) => DIAS[new Date(s + 'T12:00:00').getDay()];
+  const rel = (n) => (n === 0 ? 'hoy' : n > 0 ? `en ${n} d` : `hace ${-n} d`);
+  const AREA = { eban: 'ebanistería', acab: 'acabados', cost: 'costura', tapi: 'tapicería', emp: 'empaque' };
+
+  let lotes = [], filas = [], ultima = null;
+  const F = { riesgo: '', dia: '', resp: '', depto: '', buscar: '' };
+  let visibles = 40;
+  const crudo = {};
+
+  async function traer(id) {
+    let err;
+    for (let i = 0; i < 5; i++) {
+      try {
+        const r = await fetch(BASE + FUENTES[id].gid + '&_t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const t = await r.text();
+        if (/^\s*</.test(t)) throw new Error('no devolvió un CSV');
+        return d3.csvParseRows(t);
+      } catch (e) { err = e; await new Promise((res) => setTimeout(res, 1000 * (i + 1))); }
+    }
+    throw err;
+  }
+
+  // ===== Clasificación de cada lote =====
+  function evaluar(l, hoy) {
+    if (l.importado || l.traslado) return null;
+    const listo = l.estado === 'Listo';
+    if (listo) {
+      if (!l.picking || l.picking > sumar(hoy, 7) || l.picking < sumar(hoy, -45)) return null;
+      return { riesgo: 'despacho', eta: l.fin || hoy, accion: 'Programar despacho', detalle: `listo desde ${dm(l.fin)}`, resp: 'Logística' };
+    }
+    if (!l.picking || !['vencido', 'hoy', 'proximo', 'en_plazo'].includes(l.alerta)) return null;
+    const desde = (f) => (f ? S.dias(f, hoy) : 0);
+    let resto, accion, detalle = '', resp;
+    const ultReg = l.regs.length ? l.regs[l.regs.length - 1].fecha : null;
+    switch (l.estado) {
+      case 'Proveedor no ha venido por el servicio':
+        resto = SUP.recogida + SUP.proveedor;
+        accion = 'Pedir al proveedor que recoja'; resp = 'Proveedor';
+        detalle = l.proveedor ? tc(l.proveedor) : 'sin 161';
+        break;
+      case 'En proveedor': {
+        const lleva = desde(l.envio_prov);
+        resto = Math.max(1, SUP.proveedor - lleva);
+        accion = 'Confirmar fecha de regreso'; resp = 'Proveedor';
+        detalle = `${l.proveedor ? tc(l.proveedor) + ' · ' : ''}lleva ${lleva} d allá`;
+        break;
+      }
+      case 'Por iniciar':
+        if (l.asignacion) {
+          resto = SUP.esperaAsignado + SUP.trabajo + SUP.inspeccion;
+          accion = 'Iniciar trabajo'; resp = 'Taller';
+          detalle = 'asignado a ' + l.tecnicos.map(S.nombreCorto).join(', ');
+        } else if (!l.determinacion && /^Taller/.test(l.tipo)) {
+          resto = SUP.esperaSinAsignar + SUP.trabajo + SUP.inspeccion;
+          accion = 'Determinar y asignar'; resp = 'Supervisor';
+        } else {
+          resto = SUP.esperaSinAsignar + SUP.trabajo + SUP.inspeccion;
+          accion = 'Asignar técnico'; resp = 'Supervisor';
+        }
+        break;
+      case 'En proceso': {
+        const pend = Object.entries(l.celdas || {}).filter(([, c]) => c.estado === 'rojo').map(([k]) => AREA[k]);
+        resto = Math.max(1, SUP.trabajo - desde(l.inicio)) + SUP.inspeccion;
+        accion = pend.length ? 'Terminar ' + pend.join(' y ') : 'Terminar trabajo'; resp = 'Taller';
+        detalle = ultReg ? `último registro ${dm(ultReg)}` : '';
+        break;
+      }
+      case 'Por inspeccionar':
+        resto = SUP.inspeccion;
+        accion = 'Inspeccionar'; resp = 'Calidad';
+        detalle = ultReg ? `trabajo terminado ${dm(ultReg)}` : '';
+        break;
+      case 'Reproceso': {
+        const area = l.insp && l.insp.reproceso ? String(l.insp.reproceso).toLowerCase() : '';
+        resto = SUP.reproceso;
+        accion = 'Hacer reproceso' + (area ? ' · ' + area : ''); resp = /proveedor/.test(area) ? 'Proveedor' : 'Taller';
+        detalle = l.insp ? `inspección ${dm(l.insp.fecha)}` : '';
+        break;
+      }
+      default:
+        return null;
+    }
+    const eta = sumar(hoy, resto);
+    let riesgo;
+    if (l.d_picking < 0) riesgo = 'incumplido';
+    else if (eta > l.picking) riesgo = 'riesgo';
+    else if (l.d_picking <= SUP.vigilar) riesgo = 'vigilar';
+    else riesgo = 'plazo';
+    // Incumplido hace más de una semana: ya no se arregla en el taller, hay que hablar con el cliente.
+    if (riesgo === 'incumplido' && -l.d_picking > 7) accion += ' · definir OTS o nueva fecha';
+    return { riesgo, eta, accion, detalle, resp, clienteUrg: riesgo === 'incumplido' && -l.d_picking > 7 };
+  }
+
+  const ORDEN = { incumplido: 0, riesgo: 1, vigilar: 2, despacho: 3, plazo: 4 };
+  function construir() {
+    const hoy = hoyISO();
+    filas = [];
+    for (const l of lotes) {
+      const e = evaluar(l, hoy);
+      if (!e) continue;
+      // Puntaje: primero el riesgo; dentro de cada nivel, el picking más cercano o más vencido.
+      const brecha = S.dias(l.picking, e.eta); // días que el listo estimado pasa del picking (+ = tarde)
+      filas.push({ l, ...e, brecha, nuevo: l.d_picking === -1 });
+    }
+    // Dentro de cada nivel: primero el picking más cercano a hoy (los incumplidos más recientes todavía se pueden salvar).
+    filas.sort((a, b) => ORDEN[a.riesgo] - ORDEN[b.riesgo] || Math.abs(a.l.d_picking) - Math.abs(b.l.d_picking));
+  }
+
+  const filtrar = (sin = []) => filas.filter((f) => {
+    if (!sin.includes('riesgo') && F.riesgo && f.riesgo !== F.riesgo) return false;
+    if (!sin.includes('dia') && F.dia) { if (F.dia === 'atras' ? f.l.picking >= hoyISO() : f.l.picking !== F.dia) return false; }
+    if (!sin.includes('resp') && F.resp && f.resp !== F.resp && !(F.resp === 'Servicio al cliente' && f.clienteUrg)) return false;
+    if (F.depto && (f.l.departamento || '__sin') !== F.depto) return false;
+    const q = F.buscar.trim().toLowerCase();
+    if (q && !`${f.l.lote} ${f.l.producto} ${f.l.ciudad}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  // ===== Pintar =====
+  function pintar() {
+    const hoy = hoyISO();
+    const base = filtrar(['riesgo', 'dia', 'resp']);
+    const cuenta = (id) => base.filter((f) => f.riesgo === id).length;
+    const nInc = cuenta('incumplido'), nRie = cuenta('riesgo'), nVig = cuenta('vigilar');
+    const nuevos = base.filter((f) => f.nuevo && f.riesgo === 'incumplido').length;
+    $('lead').innerHTML = `Hoy hay <b>${nInc}</b> compromisos incumplidos${nuevos ? ` (<b>${nuevos}</b> nuevos desde ayer)` : ''}, <b>${nRie}</b> que no llegan a su picking con el ritmo normal y <b>${nVig}</b> que llegan justo. ${cuenta('despacho')} lotes listos esperan despacho.`;
+
+    $('semaforo').innerHTML = RIESGOS.map((r) => `<button type="button" class="tc-tile" style="--c:${r.c}" data-riesgo="${r.id}" aria-pressed="${F.riesgo === r.id}">
+      <span class="k">${r.nombre}</span><span class="v">${cuenta(r.id)}</span><span class="d">${esc(r.d)}${r.id === 'incumplido' ? ` · ${base.filter((f) => f.clienteUrg).length} hace más de 7 días` : ''}</span></button>`).join('');
+
+    // Calendario: atrasados + próximos N días, apilado por riesgo (sin los listos).
+    const sinListo = filtrar(['dia', 'riesgo']).filter((f) => f.riesgo !== 'despacho');
+    const dias = ['atras', ...Array.from({ length: SUP.diasCalendario }, (_, i) => sumar(hoy, i))];
+    const grupos = dias.map((d) => sinListo.filter((f) => (d === 'atras' ? f.l.picking < hoy : f.l.picking === d)));
+    const max = Math.max(1, ...grupos.map((g) => g.length));
+    $('cal').style.setProperty('--n', dias.length);
+    $('cal').innerHTML = dias.map((d, i) => {
+      const g = grupos[i];
+      const segs = ['incumplido', 'riesgo', 'vigilar', 'plazo'].map((r) => [r, g.filter((f) => f.riesgo === r).length]).filter(([, n]) => n);
+      const col = segs.map(([r, n]) => `<span style="--c:var(--r-${r});height:${(n / max) * 100}%" title="${n} ${RIESGOS.find((x) => x.id === r).nombre.toLowerCase()}"></span>`).join('');
+      const f = d === 'atras' ? 'Atrasados' : `${diaSem(d)}<br>${dm(d)}`;
+      return `<button type="button" class="tc-dia${d === hoy ? ' hoy' : ''}" data-dia="${d}" aria-pressed="${F.dia === d}" aria-label="${d === 'atras' ? 'Atrasados' : dm(d)}: ${g.length} lotes">
+        <span class="n">${g.length || ''}</span><span class="tc-col">${col}</span><span class="f">${d === hoy ? 'Hoy<br>' + dm(d) : f}</span></button>`;
+    }).join('');
+    $('cal-ley').innerHTML = RIESGOS.slice(0, 4).map((r) => `<span><i style="--c:${r.c}"></i>${r.nombre}</span>`).join('');
+
+    // Responsables
+    const porResp = filtrar(['resp']);
+    $('resp').innerHTML = RESP.map((r) => {
+      const g = porResp.filter((f) => f.resp === r.id || (r.id === 'Servicio al cliente' && f.clienteUrg));
+      const urg = g.filter((f) => f.riesgo === 'incumplido' || f.riesgo === 'riesgo').length;
+      return `<button type="button" data-resp="${r.id}" aria-pressed="${F.resp === r.id}"><span>${r.id}</span><b>${g.length}</b>
+        <small>${esc(r.d)}${urg ? ` · <span class="urg">${urg} urgentes</span>` : ''}</small></button>`;
+    }).join('');
+
+    // Cola
+    const cola = filtrar();
+    const act = [F.riesgo && RIESGOS.find((r) => r.id === F.riesgo).nombre, F.dia && (F.dia === 'atras' ? 'picking atrasado' : 'picking ' + dm(F.dia)), F.resp && 'responsable: ' + F.resp].filter(Boolean);
+    $('activos').textContent = `${cola.length} lotes${act.length ? ' · ' + act.join(' · ') : ''}`;
+    $('cola').innerHTML = cola.length ? cola.slice(0, visibles).map((f) => {
+      const r = RIESGOS.find((x) => x.id === f.riesgo); const l = f.l;
+      const eta = f.riesgo === 'despacho' ? '<td class="num">listo</td>' : `<td class="num">${dm(f.eta)}<small>${f.brecha > 0 ? `${f.brecha} d tarde` : f.brecha === 0 ? 'justo' : `${-f.brecha} d de holgura`}</small></td>`;
+      return `<tr>
+        <td><span class="tc-pill" style="--c:${r.c}"><i></i>${r.nombre}</span>${f.nuevo && f.riesgo === 'incumplido' ? '<span class="tc-nuevo">NUEVO</span>' : ''}</td>
+        <td><b>${esc(l.lote)}</b><small>${esc(tc(l.producto || l.pieza || ''))}</small></td>
+        <td class="num">${dm(l.picking)}<small>${rel(l.d_picking)}</small></td>
+        <td>${esc(l.estado)}<small>${esc(l.tipo)}</small></td>
+        ${eta}
+        <td><span class="tc-accion">${esc(f.accion)}</span><small>${esc(f.detalle)}</small></td>
+        <td>${esc(f.resp)}${f.clienteUrg && f.resp !== 'Servicio al cliente' ? '<small>+ servicio al cliente</small>' : ''}</td>
+        <td>${esc(tc(l.ciudad)) || '—'}<small>${esc(tc(l.departamento))}</small></td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="tc-msg">No hay lotes con estos filtros.</td></tr>';
+    $('mas').hidden = cola.length <= visibles;
+    $('mas').textContent = `Ver más (${cola.length - visibles} restantes)`;
+
+    // Despachos por ciudad
+    const desp = filas.filter((f) => f.riesgo === 'despacho' && (!F.depto || (f.l.departamento || '__sin') === F.depto));
+    const porCiudad = d3.rollups(desp, (v) => ({ n: v.length, venc: v.filter((f) => f.l.picking <= hoy).length }), (f) => f.l.ciudad ? `${tc(f.l.ciudad)}` : 'Sin destino').sort((a, b) => b[1].n - a[1].n);
+    const maxC = Math.max(1, ...porCiudad.map(([, v]) => v.n));
+    $('desp').innerHTML = porCiudad.length ? porCiudad.slice(0, 10).map(([c, v]) => `<div class="tc-bar"><span class="t" title="${esc(c)}">${esc(c)}</span>
+      <span class="b"><span style="--c:var(--r-incumplido);width:${(v.venc / maxC) * 100}%" title="${v.venc} con picking hoy o vencido"></span><span style="--c:var(--r-listo);width:${((v.n - v.venc) / maxC) * 100}%" title="${v.n - v.venc} con picking en los próximos 7 días"></span></span>
+      <b>${v.n}</b></div>`).join('') + `<div class="tc-ley"><span><i style="--c:var(--r-incumplido)"></i>picking hoy o vencido</span><span><i style="--c:var(--r-listo)"></i>picking en 7 días</span></div>`
+      : '<p class="tc-msg">No hay lotes listos esperando despacho.</p>';
+
+    // Puntos ciegos
+    const abiertos = lotes.filter((l) => !l.traslado && !l.importado && !['Listo', 'Entregado', 'Trasladado'].includes(l.estado) && /^Taller/.test(l.tipo) && l.ultimo_mov && l.ultimo_mov >= sumar(hoy, -60));
+    const sinPick = abiertos.filter((l) => !l.picking).length;
+    const sinDet = abiertos.filter((l) => !l.determinacion).length;
+    const sinDest = filas.filter((f) => !f.l.departamento).length;
+    const tarde = filas.filter((f) => f.riesgo === 'incumplido' && -f.l.d_picking > 7).length;
+    $('ciegos').innerHTML = [
+      [sinPick, 'talleres abiertos sin fecha de picking', 'No se puede saber si van a tiempo. Falta registrarlos en Determinación.'],
+      [sinDet, 'talleres abiertos sin determinación', 'No se sabe si van a plataforma o a proveedor.'],
+      [sinDest, 'lotes de la cola sin destino', 'No están en Detalle servicio 3: no se puede planear su despacho.'],
+      [tarde, 'incumplidos hace más de 7 días', 'Seguramente necesitan OTS o una nueva fecha con el cliente.'],
+    ].map(([n, t, d]) => `<div class="tc-ciego"><b>${n}</b><span><b style="font-size:inherit">${esc(t)}</b><br>${esc(d)}</span></div>`).join('');
+  }
+
+  function como() {
+    $('como').innerHTML = [
+      'Solo entran lotes con fecha de picking (hoja Determinación) desde el 01/10 que no están listos, más los listos sin salida cuyo picking está vencido o cae en los próximos 7 días. Importados y lotes con OTS quedan fuera.',
+      `"Listo estimado" = hoy + los días que normalmente le faltan según dónde está: por iniciar ${SUP.esperaAsignado}–${SUP.esperaSinAsignar} d de espera + ${SUP.trabajo} d de trabajo + ${SUP.inspeccion} d de inspección; en proceso ${SUP.trabajo} d menos lo que lleva + inspección; por inspeccionar ${SUP.inspeccion} d; reproceso ${SUP.reproceso} d; proveedor sin recoger ${SUP.recogida} + ${SUP.proveedor} d; en proveedor ${SUP.proveedor} d menos lo que lleva allá.`,
+      'Esos días son las medianas de los lotes cerrados entre octubre y diciembre de 2026 y se pueden ajustar.',
+      `Incumplido: pasó el picking. En riesgo: el listo estimado cae después del picking. Vigilar: va a tiempo pero el picking es en ${SUP.vigilar} días o menos. En plazo: va a tiempo con holgura.`,
+      'Días calendario, sin descontar domingos ni festivos.',
+    ].map((t) => `<li>${esc(t)}</li>`).join('');
+  }
+
+  async function cargar() {
+    const errores = [];
+    await Promise.all(Object.keys(FUENTES).map(async (id) => { try { crudo[id] = await traer(id); } catch (e) { errores.push(FUENTES[id].hoja); } }));
+    if (Object.keys(FUENTES).every((id) => !FUENTES[id].requerida || crudo[id])) {
+      lotes = S.construir(crudo, hoyISO()).lotes;
+      ultima = new Date();
+      construir();
+    }
+    $('errores').textContent = errores.length ? `No se pudieron leer: ${errores.join(', ')}.` : '';
+    $('actualizado').textContent = ultima ? `Datos del ${ultima.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })} a las ${ultima.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })} · se actualiza cada 5 min` : 'Sin datos todavía.';
+    const deps = [...new Set(lotes.map((l) => l.departamento).filter(Boolean))].sort();
+    $('f-depto').innerHTML = '<option value="">Todos</option><option value="__sin">Sin destino</option>' + deps.map((d) => `<option value="${esc(d)}">${esc(tc(d))}</option>`).join('');
+    $('f-depto').value = F.depto;
+    pintar();
+  }
+
+  // Eventos: los clics en el semáforo, el calendario y los responsables filtran la cola (otro clic lo quita).
+  const toggle = (k, v) => { F[k] = F[k] === v ? '' : v; visibles = 40; pintar(); };
+  $('semaforo').addEventListener('click', (e) => { const b = e.target.closest('[data-riesgo]'); if (b) toggle('riesgo', b.dataset.riesgo); });
+  $('cal').addEventListener('click', (e) => { const b = e.target.closest('[data-dia]'); if (b) toggle('dia', b.dataset.dia); });
+  $('resp').addEventListener('click', (e) => { const b = e.target.closest('[data-resp]'); if (b) toggle('resp', b.dataset.resp); });
+  $('f-depto').addEventListener('change', (e) => { F.depto = e.target.value; pintar(); });
+  let t; $('f-buscar').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { F.buscar = e.target.value; pintar(); }, 150); });
+  $('f-limpiar').addEventListener('click', () => { Object.assign(F, { riesgo: '', dia: '', resp: '', depto: '', buscar: '' }); $('f-buscar').value = ''; $('f-depto').value = ''; pintar(); });
+  $('mas').addEventListener('click', () => { visibles += 40; pintar(); });
+  $('refrescar').addEventListener('click', cargar);
+  como();
+  cargar();
+  setInterval(cargar, 5 * 60000);
+})();
+</script>
+</body>
+</html>
