@@ -306,7 +306,10 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         if (/^\s*</.test(text)) throw new Error('no devolvió un CSV');
-        return d3.csvParseRows(text);
+        const filas = d3.csvParseRows(text);
+        // Origen y Servicios nunca están vacías: si Google entrega solo el encabezado (pasa a ratos), se reintenta.
+        if ((id === 'origen' || id === 'servicios') && filas.length <= 1) throw new Error('llegó vacía');
+        return filas;
       } catch (err) { ultimo = err; await new Promise((r) => setTimeout(r, 1000 * (intento + 1))); }
     }
     throw ultimo;
