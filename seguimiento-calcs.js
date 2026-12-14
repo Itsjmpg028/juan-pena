@@ -80,11 +80,12 @@
     traslados: { lote: ['Lote'], fecha: ['Fecha traslado', 'Fe.contabilización'], centro: ['Centro'], mov: ['Clase de movimiento'] },
     manuales: { lote: ['Lote'], fecha: ['Fecha listo', 'Fecha'], motivo: ['Motivo'], quien: ['Registrado por'] },
     servicios: { lote: ['Lote', 'Número de servicio'], departamento: ['Departamento'], ciudad: ['Ciudad'] },
+    origen: { material: ['Material'], pais: ['País de origen', 'Pais de origen'], proveedor: ['Proveedor regular'] },
     ots: { lote: ['Lote'], fecha: ['Fecha OTS', 'Fecha'], solucion: ['Solución', 'Solucion'], responsable: ['Responsable'], obs: ['Observación', 'Observacion'], quien: ['Registrado por'] },
     determinacion: { lote: ['Lote'], proveedor: ['Proveedor', 'PROVEEDOR '], pieza: ['PIEZA'], asignacion: ['ASIGNACION', 'ASIGNACIÓN', 'DETERMINACION', 'DETERMINACIÓN'], picking: ['FECHA DE PICKING'] },
   };
   // Hoja Determinación (solo lotes del taller 2000): TALLER = Taller plataforma, PROVEEDOR = Taller proveedor.
-  const TIPO_DET = { TALLER: 'Taller plataforma', PROVEEDOR: 'Taller proveedor', 'PRODUCTO IMPORTADO': 'Importado' };
+  const TIPO_DET = { TALLER: 'Taller plataforma', PROVEEDOR: 'Taller proveedor', 'PRODUCTO IMPORTADO': 'Importado', IMPORTADO: 'Importado' };
   const DIAS_AVISO = 2; // "Próximo": faltan 1 o 2 días para el picking y el lote no está listo
   // Fecha de corte de avisos de picking: solo los picking desde esta fecha generan aviso (vencido, vence hoy, próximo).
   // 29/10/2026: de nuevo desde el 26/10 (inicio de la inspección de calidad); el 28/10 estuvo en 01/10. Vacía = sin corte.
@@ -101,8 +102,8 @@
     for (const n of Object.keys(MAPAS)) {
       if (!values[n]) { t[n] = { rows: [], faltan: [] }; continue; }
       t[n] = tabla(values[n], MAPAS[n]);
-      const req = n === 'determinacion' ? ['lote', 'asignacion'] : n === 'servicios' ? ['lote', 'departamento'] : ['lote', 'fecha'];
-      if ((n === 'manuales' || n === 'ots' || n === 'servicios') && !(values[n] || []).length) continue;
+      const req = n === 'determinacion' ? ['lote', 'asignacion'] : n === 'servicios' ? ['lote', 'departamento'] : n === 'origen' ? ['material', 'pais'] : ['lote', 'fecha'];
+      if ((n === 'manuales' || n === 'ots' || n === 'servicios' || n === 'origen') && !(values[n] || []).length) continue;
       const falt = t[n].faltan.filter((c) => req.includes(c));
       if (falt.length && n === 'servicios') avisos.push(`La hoja Servicios llegó sin encabezados (primera celda: "${String((values[n][0] || [])[0] || '').slice(0, 40)}"). Revisa que en el libro APP JAMAR la hoja Servicios muestre datos y que esté publicada.`);
       else if (falt.length) avisos.push(`La hoja ${n} no tiene las columnas: ${falt.join(', ')}`);
@@ -152,6 +153,12 @@
     // Otro tipo de solución (hoja "OTS"): al cliente se le cambió la solución (C, NTC, CT, CP, Dev). El lote deja de
     // generar alertas de picking; si la OTS fue después del picking cuenta como incumplimiento (07/11).
     // Destino del servicio (hoja Servicios ← "Detalle servicio 3" del libro Inventario plataforma galapa) (17/11).
+    // País de origen por material (hoja Origen ← ZMAT). Un producto del centro 2000 con proveedor no nacional es importado (14/12).
+    const origen = new Map();
+    for (const r of (t.origen || { rows: [] }).rows) {
+      const m = String(r.material || '').trim().replace(/\.|,00$/g, '');
+      if (m && r.pais) origen.set(m, { pais: String(r.pais).trim(), proveedor: String(r.proveedor || '').trim() });
+    }
     const destino = new Map();
     for (const r of (t.servicios || { rows: [] }).rows) {
       const l = loteNorm(r.lote);
@@ -284,8 +291,12 @@
         estado = celdas.emp.estado === 'azul' || completas ? 'Por inspeccionar' : 'En proceso';
       } else if (D && D.asignacion === 'PROVEEDOR') estado = 'Proveedor no ha venido por el servicio'; // determinado a proveedor, sin movimiento 161
       else estado = 'Por iniciar';
-      // Producto importado (Determinación = PRODUCTO IMPORTADO): no recibe reparación, no entra en ningún estado del flujo (06/11).
-      const importado = !!(D && D.asignacion === 'PRODUCTO IMPORTADO');
+      // Producto importado: Determinación = PRODUCTO IMPORTADO / IMPORTADO (06/11), o centro 2000 con proveedor no nacional según
+      // el país de origen del material (14/12). No recibe reparación, no entra en ningún estado del flujo y no se mira su picking.
+      const materialL = (entrada && entrada.material) || (entradas.find((e) => e.material) || {}).material || '';
+      const org = origen.get(String(materialL).trim()) || null;
+      const extranjero = !!(org && String(centro).trim() === '2000' && !/^colombia$/i.test(org.pais));
+      const importado = !!(D && TIPO_DET[D.asignacion] === 'Importado') || extranjero;
       if (importado) estado = 'Producto importado';
 
       const fin = manualVale ? man.fecha : inspApr ? insp.fecha : empListo || provListo;
@@ -329,7 +340,7 @@
       // Taller sin determinación: si ya fue al proveedor (161) se toma como Taller proveedor; si tiene trabajo
       // registrado en el taller, como Taller plataforma (12/11). Se marca con * en el tablero.
       const inferido = !D && tipoBase === 'Taller' ? (envioProv ? 'Taller proveedor' : L.regs.length ? 'Taller plataforma' : '') : '';
-      const tipo = cambioPlataforma ? 'Taller plataforma' : D ? (TIPO_DET[D.asignacion] || 'Taller') : inferido || tipoBase;
+      const tipo = importado ? 'Importado' : cambioPlataforma ? 'Taller plataforma' : D ? (TIPO_DET[D.asignacion] || 'Taller') : inferido || tipoBase;
       // Último movimiento: ingreso, asignación, registros, inspecciones y salidas (161/601/939).
       const fechas = [entrada && entrada.fecha, asig && asig.fecha, ...L.regs.map((r) => r.fecha), ...L.insp.map((i) => i.fecha), ...movs.map((m) => m.fecha)].filter(Boolean).sort();
       out.push({
@@ -378,6 +389,8 @@
         empacado_listo: empListo,
         regreso_listo: provListo,
         importado,
+        pais_origen: org ? org.pais : '',
+        importado_por_pais: extranjero && !(D && TIPO_DET[D.asignacion] === 'Importado'),
         inspecciones: L.insp,
         estado,
         fin,
