@@ -80,7 +80,7 @@
     traslados: { lote: ['Lote'], fecha: ['Fecha traslado', 'Fe.contabilización'], centro: ['Centro'], mov: ['Clase de movimiento'] },
     manuales: { lote: ['Lote'], fecha: ['Fecha listo', 'Fecha'], motivo: ['Motivo'], quien: ['Registrado por'] },
     servicios: { lote: ['Lote', 'Número de servicio'], departamento: ['Departamento'], ciudad: ['Ciudad'] },
-    origen: { material: ['Material'], pais: ['País de origen', 'Pais de origen'], proveedor: ['Proveedor regular'] },
+    origen: { material: ['Material'], pais: ['País de origen', 'Pais de origen'], proveedor: ['Proveedor regular'], lote: ['Lote en stock'], centro: ['Centro actual'] },
     ots: { lote: ['Lote'], fecha: ['Fecha OTS', 'Fecha'], solucion: ['Solución', 'Solucion'], responsable: ['Responsable'], obs: ['Observación', 'Observacion'], quien: ['Registrado por'] },
     determinacion: { lote: ['Lote'], proveedor: ['Proveedor', 'PROVEEDOR '], pieza: ['PIEZA'], asignacion: ['ASIGNACION', 'ASIGNACIÓN', 'DETERMINACION', 'DETERMINACIÓN'], picking: ['FECHA DE PICKING'] },
   };
@@ -159,6 +159,13 @@
       const m = String(r.material || '').trim().replace(/\.|,00$/g, '');
       if (m && r.pais) origen.set(m, { pais: String(r.pais).trim(), proveedor: String(r.proveedor || '').trim() });
     }
+    // Centros donde está hoy cada lote según el stock de SAP (Inv Act, columnas D:E de la hoja Origen) (15/12).
+    const stock = new Map();
+    for (const r of (t.origen || { rows: [] }).rows) {
+      const l = loteNorm(r.lote);
+      if (esLote(l) && r.centro) (stock.get(l) || stock.set(l, new Set()).get(l)).add(String(r.centro).trim());
+    }
+    const CENTROS_PLATAFORMA = ['2000', '2500', '2503'];
     const destino = new Map();
     for (const r of (t.servicios || { rows: [] }).rows) {
       const l = loteNorm(r.lote);
@@ -297,7 +304,9 @@
       const org = origen.get(String(materialL).trim()) || null;
       const extranjero = !!(org && String(centro).trim() === '2000' && !/^colombia$/i.test(org.pais));
       const importado = !!(D && TIPO_DET[D.asignacion] === 'Importado') || extranjero;
-      if (importado) estado = 'Producto importado';
+      // Importado que ya no está en stock en 2000/2500/2503 → "Producto importado en Outlet" (15/12). Solo si el stock llegó.
+      const enPlataforma = [...(stock.get(L.lote) || [])].some((c) => CENTROS_PLATAFORMA.includes(c));
+      if (importado) estado = stock.size && !enPlataforma ? 'Producto importado en Outlet' : 'Producto importado';
 
       const fin = manualVale ? man.fecha : inspApr ? insp.fecha : empListo || provListo;
       const motivoFin = manualVale ? 'cierre manual' : inspApr ? 'inspección' : empListo ? 'empacado' : provListo ? 'regresó de proveedor' : '';

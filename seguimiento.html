@@ -224,7 +224,8 @@
           <option value="Trasladado">Trasladados (939)</option>
         </optgroup>
         <optgroup label="Otros">
-          <option value="Producto importado">Productos importados (sin reparación)</option>
+          <option value="Producto importado">Productos importados en plataforma (2000/2500/2503)</option>
+          <option value="Producto importado en Outlet">Productos importados en Outlet</option>
         </optgroup>
       </select>
     </label>
@@ -471,7 +472,8 @@
     { id: 'Listo', k: 'var(--color-ok)', d: 'Inspección aprobada, empacado o cierre manual' },
     { id: 'Entregado', k: 'var(--color-ok)', d: 'Entregado al cliente (601)' },
     { id: 'Trasladado', k: '#0F766E', d: 'Trasladado (939)' },
-    { id: 'Producto importado', k: '#64748B', d: 'Producto importado: no recibe reparación' },
+    { id: 'Producto importado', k: '#64748B', d: 'Producto importado: no recibe reparación; sigue en 2000, 2500 o 2503' },
+    { id: 'Producto importado en Outlet', k: '#94A3B8', d: 'Producto importado que ya no está en 2000, 2500 ni 2503 (pasó al Outlet)' },
   ];
 
   function filtrar(sinEstado) {
@@ -519,7 +521,7 @@
   const GRUPOS = [
     { t: 'En proceso', ids: ['Por iniciar', 'Proveedor no ha venido por el servicio', 'En proveedor', 'En proceso', 'Por inspeccionar', 'Reproceso'] },
     { t: 'Cerrados', ids: ['Listo', 'Entregado', 'Trasladado'] },
-    { t: 'Otros', ids: ['Producto importado'] },
+    { t: 'Otros', ids: ['Producto importado', 'Producto importado en Outlet'] },
   ];
   function kpis(base) {
     const n = (e) => base.filter((l) => l.estado === e).length;
@@ -640,7 +642,7 @@
     return `<tr class="tj-det"><td colspan="16"><h3>${[esc(l.lote), l.material && 'código ' + esc(l.material), esc(l.producto), l.centro && 'centro ' + esc(l.centro)].filter(Boolean).join(' · ')}${l.determinacion ? ' · determinación ' + esc(l.determinacion) : ''}${l.proveedor ? ' · proveedor: ' + esc(l.proveedor) : ''}${l.departamento ? ' · destino: ' + esc([l.ciudad, l.departamento].filter(Boolean).join(', ')) : ''}${l.pieza ? ' · pieza: ' + esc(l.pieza) : ''}</h3><ul class="tj-tl">${ev.map((e) => `<li style="--d:${e.d}"><span class="tj-date">${dmy(e.f)}${e.h && !/ 23:5[89]/.test(e.h) ? ' ' + e.h.slice(11, 16) : ''}</span> — ${e.t}</li>`).join('')}</ul></td></tr>`;
   }
 
-  const ORDEN_ESTADO = { 'Reproceso': 0, 'Por iniciar': 1, 'Proveedor no ha venido por el servicio': 1.5, 'En proveedor': 2, 'Regresó de proveedor': 2.5, 'En proceso': 3, 'Por inspeccionar': 4, 'Listo': 5, 'Entregado': 6, 'Trasladado': 7, 'Producto importado': 8 };
+  const ORDEN_ESTADO = { 'Reproceso': 0, 'Por iniciar': 1, 'Proveedor no ha venido por el servicio': 1.5, 'En proveedor': 2, 'Regresó de proveedor': 2.5, 'En proceso': 3, 'Por inspeccionar': 4, 'Listo': 5, 'Entregado': 6, 'Trasladado': 7, 'Producto importado': 8, 'Producto importado en Outlet': 9 };
   function ordenar(arr) {
     const k = F.sort, d = F.dir;
     const val = (l) => (k === 'estado' ? ORDEN_ESTADO[l.estado] : l[k]);
@@ -696,7 +698,7 @@
         <td>${celdaPicking(l)}</td>
         <td><span class="tj-estado ${l.estado.replace(/\s/g, '-')}">${esc(l.estado)}</span>${(l.estado === 'Trasladado' || l.estado === 'Entregado') && l.traslado ? `<small class="tj-estado-fecha">${dmy(l.traslado)}</small>` : l.estado === 'En proveedor' && l.envio_prov ? `<small class="tj-estado-fecha">desde ${dmy(l.envio_prov)} · ${l.dias_prov} d</small>` : l.estado === 'Regresó de proveedor' ? `<small class="tj-estado-fecha">${dmy(l.regreso_prov)} · ${l.dias_prov} d en proveedor</small>` : l.sin_envio_prov && l.estado !== 'Proveedor no ha venido por el servicio' && l.estado !== 'Listo' ? '<small class="tj-estado-fecha" style="color:var(--color-warn)">Proveedor no ha venido (sin 161)</small>' : ''}</td>
         <td class="tj-date">${l.asignacion ? dmy(l.asignacion) : '<span class="tj-muted">Sin asignación</span>'}</td>
-        ${l.importado ? `<td colspan="${S.AREAS.length}"><div class="tj-band" title="Determinación: PRODUCTO IMPORTADO"><div><b>Producto importado</b><small>No recibe reparación del taller</small></div></div></td>` : soloProveedor(l) ? franjaProveedor(l) : S.AREAS.map((A) => `<td>${celda(l.celdas[A.id], aprobado)}</td>`).join('')}
+        ${l.importado ? `<td colspan="${S.AREAS.length}"><div class="tj-band" title="${l.importado_por_pais ? 'Proveedor de ' + esc(l.pais_origen) : 'Determinación: PRODUCTO IMPORTADO'}"><div><b>${esc(l.estado)}</b><small>${l.estado === 'Producto importado en Outlet' ? 'Ya no está en 2000, 2500 ni 2503' : 'No recibe reparación del taller'}</small></div></div></td>` : soloProveedor(l) ? franjaProveedor(l) : S.AREAS.map((A) => `<td>${celda(l.celdas[A.id], aprobado)}</td>`).join('')}
         <td>${celdaInsp(l)}</td>
         <td class="tj-num">${diasTxt(l.d_entrada_inicio, false)}</td>
         <td class="tj-num">${diasTxt(l.d_inicio_fin, l.abierto)}</td>
